@@ -89,3 +89,4 @@ jobs:
         run: yarn workspace @kanaries/graphic-walker playwright install --with-deps chromium firefox webkit
       - name: Browser regression tests
         run: yarn workspace @kanaries/graphic-walker test:e2e
+# Trigger independently reviewed full current-base verification.
