@@ -43,7 +43,7 @@ for (const [engine, aggregate] of [['rows', false], ['columnar', true]] as const
         }]), aggregate);
         const sheet = page.getByTestId('worksheet-scroll');
         const points = sheet.locator('svg g.mark-symbol').first().locator('path');
-        await expect(points).toHaveCount(3);
+        await expect(points).toHaveCount(4);
         await expect.poll(() => page.evaluate(() => window.gw.host.status())).toBe('idle');
         // Zoned and unzoned records refer to 07:30 UTC, not the adjacent 08:30 UTC.
         const xs = await points.evaluateAll(paths => paths.map(path => {
