@@ -88,6 +88,8 @@ test('fixed source wall clocks do not acquire the host spring-forward gap', () =
                 assert.equal(timeValue(next, offset), expected + 3600000, zone + ' ' + next);
                 assert.equal(timeValue(gap + '-05:00', offset), expected);
                 assert.equal(timeValue(gap.replace('T', ' '), offset), expected);
+                assert.equal(timeValue(' ' + gap.replace('T', ' ') + ' ', offset), expected);
+                assert.equal(timeValue(gap.replace('T', ' ') + ' ', offset), expected);
             }
             assert.equal(timeValue('2024-03-10', offset), Date.UTC(2024, 2, 10, 5));
             assert.equal(timeValue(Date.UTC(2024, 2, 10, 7, 30), offset), Date.UTC(2024, 2, 10, 7, 30));
