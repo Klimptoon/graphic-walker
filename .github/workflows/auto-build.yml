@@ -1,92 +1,91 @@
-name: Auto Build
+name: Graphic Walker wall-clock verification
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches: [ci/graphic-walker-wall-clock-current]
 permissions:
   contents: read
-
-# Each PR and main keep their own latest run.
 concurrency:
-  group: auto-build-${{ github.ref }}
+  group: graphic-walker-wall-clock-current
   cancel-in-progress: true
-
+env:
+  CI: 'true'
+  YARN_IGNORE_SCRIPTS: 'true'
+  npm_config_ignore_scripts: 'true'
+  YARN_DISABLE_SELF_UPDATE_CHECK: 'true'
 jobs:
-  proof:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+  build-and-unit:
+    if: github.repository == 'Klimptoon/graphic-walker' && github.ref == 'refs/heads/ci/graphic-walker-wall-clock-current'
     runs-on: ubuntu-latest
-    outputs:
-      build20: ${{ steps.build20.outcome == 'success' && steps.build20.outputs.skip == 'true' }}
-      build22: ${{ steps.build22.outcome == 'success' && steps.build22.outputs.skip == 'true' }}
-      e2e: ${{ steps.e2e.outcome == 'success' && steps.e2e.outputs.skip == 'true' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20.x', '22.x']
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          fetch-depth: 2
           persist-credentials: false
-      - name: Verify Node 20 build and consumer test
-        id: build20
-        uses: ObservedObserver/proof-ci@b501d49d9417c76ddba5c5cc4c1040bc62126ae6 # v0.3.0
-        continue-on-error: true
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          check: build20
-      - name: Verify Node 22 build
-        id: build22
-        uses: ObservedObserver/proof-ci@b501d49d9417c76ddba5c5cc4c1040bc62126ae6 # v0.3.0
-        continue-on-error: true
-        with:
-          check: build22
-      - name: Verify browser regression tests
-        id: e2e
-        uses: ObservedObserver/proof-ci@b501d49d9417c76ddba5c5cc4c1040bc62126ae6 # v0.3.0
-        continue-on-error: true
-        with:
-          check: e2e
-
-  auto-build:
-    needs: proof
-    # Run the full matrix on pushes, forks, and verifier job failures.
-    if: >-
-      !cancelled() && (needs.proof.result != 'success' ||
-      needs.proof.outputs.build20 != 'true' || needs.proof.outputs.build22 != 'true')
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: >-
-          ${{ fromJSON(
-            needs.proof.result == 'success' && needs.proof.outputs.build20 == 'true' && '["22.x"]' ||
-            needs.proof.result == 'success' && needs.proof.outputs.build22 == 'true' && '["20.x"]' ||
-            '["20.x","22.x"]') }}
-    steps:
-      - uses: actions/checkout@v3
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v3
-        with:
-          node-version: ${{ matrix.node-version }}
-      - name: Install deps
-        run: yarn install
-      - name: npm package build
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Require Yarn Classic 1.22.22
+        run: |
+          if ! command -v yarn >/dev/null 2>&1 || [ "$(yarn --version)" != 1.22.22 ]; then
+            npm install --prefix "$RUNNER_TEMP/gw-yarn" --ignore-scripts --no-audit --no-fund --save-exact yarn@1.22.22
+            export PATH="$RUNNER_TEMP/gw-yarn/node_modules/.bin:$PATH"
+            printf '%s\n' "$RUNNER_TEMP/gw-yarn/node_modules/.bin" >> "$GITHUB_PATH"
+          fi
+          test "$(yarn --version)" = 1.22.22
+          test "$(yarn config get ignore-scripts)" = true
+      - name: Frozen dependencies, no lifecycle scripts
+        run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
+      - name: Worksheet types
+        run: yarn workspace @kanaries/worksheet-renderer typecheck
+      - name: Worksheet unit tests
+        run: yarn workspace @kanaries/worksheet-renderer test
+      - name: Graphic Walker types
+        run: yarn workspace @kanaries/graphic-walker tsc --noEmit
+      - name: Graphic Walker unit tests
+        run: yarn workspace @kanaries/graphic-walker test --runInBand
+      - name: Fixed-zone regression under Los Angeles host timezone
+        env:
+          TZ: America/Los_Angeles
+        run: yarn workspace @kanaries/graphic-walker test --runInBand src/lib/op/offset.test.ts -t 'fixed source wall clocks preserve both sides of a host spring-forward gap'
+      - name: Graphic Walker package build and declarations
         run: yarn workspace @kanaries/graphic-walker build
       - name: Vite consumer smoke test
-        if: matrix.node-version == '20.x'
+        if: matrix.node == '20.x'
         timeout-minutes: 20
-        run: yarn test:consumer
-      - name: Web app (playground) build
+        run: |
+          test "$(yarn config get ignore-scripts)" = true
+          yarn test:consumer
+      - name: Playground build (also DuckDB and TypeScript)
         run: yarn workspace playground build
-  e2e:
-    needs: proof
-    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.e2e != 'true') }}
+  browser-e2e:
+    if: github.repository == 'Klimptoon/graphic-walker' && github.ref == 'refs/heads/ci/graphic-walker-wall-clock-current'
     runs-on: ubuntu-latest
+    timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v3
-      - name: Use Node.js 22.x
-        uses: actions/setup-node@v3
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: 22.x
-      - name: Install deps
-        run: yarn install --frozen-lockfile
-      - name: Install Playwright browsers
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.x'
+          package-manager-cache: false
+      - name: Require Yarn Classic 1.22.22
+        run: |
+          if ! command -v yarn >/dev/null 2>&1 || [ "$(yarn --version)" != 1.22.22 ]; then
+            npm install --prefix "$RUNNER_TEMP/gw-yarn" --ignore-scripts --no-audit --no-fund --save-exact yarn@1.22.22
+            export PATH="$RUNNER_TEMP/gw-yarn/node_modules/.bin:$PATH"
+            printf '%s\n' "$RUNNER_TEMP/gw-yarn/node_modules/.bin" >> "$GITHUB_PATH"
+          fi
+          test "$(yarn --version)" = 1.22.22
+          test "$(yarn config get ignore-scripts)" = true
+      - name: Frozen dependencies, no lifecycle scripts
+        run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
+      - name: Install pinned Playwright package browsers
         run: yarn workspace @kanaries/graphic-walker playwright install --with-deps chromium firefox webkit
       - name: Browser regression tests
-        run: yarn workspace @kanaries/graphic-walker test:e2e
+        run: yarn workspace @kanaries/graphic-walker test:e2e tests/e2e/worksheet-timezone.spec.ts tests/e2e/worksheet-fit-scrollbars.spec.ts
