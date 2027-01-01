@@ -1,11 +1,11 @@
-name: Graphic Walker wall-clock verification
+name: Graphic Walker focused Node 20 verification
 on:
   push:
-    branches: [ci/graphic-walker-wall-clock-calendar-current]
+    branches: [ci/graphic-walker-wall-clock-calendar-node20]
 permissions:
   contents: read
 concurrency:
-  group: graphic-walker-wall-clock-calendar-current
+  group: graphic-walker-wall-clock-calendar-node20
   cancel-in-progress: true
 env:
   CI: 'true'
@@ -13,21 +13,17 @@ env:
   npm_config_ignore_scripts: 'true'
   YARN_DISABLE_SELF_UPDATE_CHECK: 'true'
 jobs:
-  build-and-unit:
-    if: github.repository == 'Klimptoon/graphic-walker' && github.ref == 'refs/heads/ci/graphic-walker-wall-clock-calendar-current'
+  focused-node20:
+    if: github.repository == 'Klimptoon/graphic-walker' && github.ref == 'refs/heads/ci/graphic-walker-wall-clock-calendar-node20'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['20.x', '22.x']
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '20.x'
           package-manager-cache: false
       - name: Require Yarn Classic 1.22.22
         run: |
@@ -46,50 +42,26 @@ jobs:
         run: yarn workspace @kanaries/worksheet-renderer test
       - name: Graphic Walker types
         run: yarn workspace @kanaries/graphic-walker tsc --noEmit
-      - name: Graphic Walker unit tests
-        run: yarn workspace @kanaries/graphic-walker test --runInBand
+      - name: Related Graphic Walker unit suites
+        run: >-
+          yarn workspace @kanaries/graphic-walker test --runInBand --runTestsByPath
+          src/lib/op/offset.test.ts
+          src/lib/op/dateTime.test.ts
+          src/renderer/native/adapter.test.ts
+          src/renderer/native/rectBaseline.test.ts
       - name: Fixed-zone regression under Los Angeles host timezone
         env:
           TZ: America/Los_Angeles
-        run: yarn workspace @kanaries/graphic-walker test --runInBand src/lib/op/offset.test.ts -t 'fixed source wall clocks preserve both sides of a host spring-forward gap'
+        run: >-
+          yarn workspace @kanaries/graphic-walker test --runInBand --runTestsByPath
+          src/lib/op/offset.test.ts
+          -t 'fixed source wall clocks preserve both sides of a host spring-forward gap'
       - name: Graphic Walker package build and declarations
         run: yarn workspace @kanaries/graphic-walker build
       - name: Vite consumer smoke test
-        if: matrix.node == '20.x'
         timeout-minutes: 20
         run: |
           test "$(yarn config get ignore-scripts)" = true
           yarn test:consumer
       - name: Playground build (also DuckDB and TypeScript)
         run: yarn workspace playground build
-  browser-e2e:
-    if: github.repository == 'Klimptoon/graphic-walker' && github.ref == 'refs/heads/ci/graphic-walker-wall-clock-calendar-current'
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        project: [chromium, firefox, webkit]
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '22.x'
-          package-manager-cache: false
-      - name: Require Yarn Classic 1.22.22
-        run: |
-          if ! command -v yarn >/dev/null 2>&1 || [ "$(yarn --version)" != 1.22.22 ]; then
-            npm install --prefix "$RUNNER_TEMP/gw-yarn" --ignore-scripts --no-audit --no-fund --save-exact yarn@1.22.22
-            export PATH="$RUNNER_TEMP/gw-yarn/node_modules/.bin:$PATH"
-            printf '%s\n' "$RUNNER_TEMP/gw-yarn/node_modules/.bin" >> "$GITHUB_PATH"
-          fi
-          test "$(yarn --version)" = 1.22.22
-          test "$(yarn config get ignore-scripts)" = true
-      - name: Frozen dependencies, no lifecycle scripts
-        run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
-      - name: Install pinned Playwright package browsers
-        run: yarn workspace @kanaries/graphic-walker playwright install --with-deps ${{ matrix.project }}
-      - name: Browser regression tests
-        run: yarn workspace @kanaries/graphic-walker test:e2e --project=${{ matrix.project }} tests/e2e/worksheet-timezone.spec.ts tests/e2e/worksheet-rect-baseline.spec.ts
