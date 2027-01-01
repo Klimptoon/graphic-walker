@@ -155,7 +155,7 @@ const dstGap = params.get('iso-offsets') === 'dst-gap-filter';
 const isoDates = params.has('iso-offsets') ? (dstGap ? [
     // The source is UTC-5, not the browser's daylight-saving zone.
     '2024-03-10T02:30:00', '2024-03-10T02:30:00-05:00', '2024-03-10T07:30:00Z',
-    '2024-03-10T03:30:00', '2024-03-10T07:30:00.001Z',
+    ' 2024-03-10 02:30:00 ', '2024-03-10T03:30:00', '2024-03-10T07:30:00.001Z',
 ] : [
     // Four explicit offsets, UTC and the field's own UTC-2 wall time name the same instant.
     '2024-03-01T00:15:00+02:00', '2024-02-29T18:45:00-0330', '2024-02-29T18:45:00-03:30',
