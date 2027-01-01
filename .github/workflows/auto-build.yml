@@ -93,3 +93,4 @@ jobs:
         run: yarn workspace @kanaries/graphic-walker playwright install --with-deps ${{ matrix.project }}
       - name: Browser regression tests
         run: yarn workspace @kanaries/graphic-walker test:e2e --project=${{ matrix.project }} tests/e2e/worksheet-timezone.spec.ts tests/e2e/worksheet-rect-baseline.spec.ts
+# Trigger independently reviewed affected calendar and timezone verification.
