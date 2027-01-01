@@ -55,8 +55,10 @@ export function newOffsetDate(offset = new Date().getTimezoneOffset()) {
                     return getOffsetDate(new Date(v), offset);
                 }
                 // Read the fixed-zone wall clock before the host can normalize a DST gap.
-                if (/^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(v)) {
-                    const utcDate = Date.parse(v.slice(0, 10) + 'T' + v.slice(11) + 'Z');
+                const wallClock = v.trim();
+                // The legacy space-separated form accepts surrounding whitespace, unlike ISO T.
+                if ((wallClock === v || wallClock[10] === ' ') && /^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(wallClock)) {
+                    const utcDate = Date.parse(wallClock.slice(0, 10) + 'T' + wallClock.slice(11) + 'Z');
                     return getOffsetDate(new Date(utcDate + offset * 60000), offset);
                 }
                 const currentDate = new Date(v);
