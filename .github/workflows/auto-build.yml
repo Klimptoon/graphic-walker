@@ -91,3 +91,4 @@ jobs:
         run: yarn workspace @kanaries/graphic-walker test:e2e
 
 # Trigger independently reviewed fixed-wall-clock regression verification.
+# Fork workflows explicitly activated after repository-level permission check.
