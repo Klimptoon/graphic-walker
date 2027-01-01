@@ -65,3 +65,4 @@ jobs:
           yarn test:consumer
       - name: Playground build (also DuckDB and TypeScript)
         run: yarn workspace playground build
+# Trigger independently reviewed focused Node 20 verification.
